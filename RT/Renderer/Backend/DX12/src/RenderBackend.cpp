@@ -5,7 +5,7 @@
 #include "GPUProfiler.h"
 #include "Resource.h"
 #include "ImageReadWrite.h"
-#include "FSR2.h"
+#include "FSR3.h"
 
 #include "Core/MiniMath.h"
 #include "Core/MemoryScope.hpp"
@@ -2438,7 +2438,7 @@ void RenderBackend::Init(const RT_RendererInitParams* render_init_params)
 	g_d3d.output_height = client_rect.bottom - client_rect.top;
 	if (g_d3d.upscaling_aa_mode == UPSCALING_AA_MODE_AMD_FSR_2_2)
 	{
-		FSR2::AdjustRenderResolutionForFSRMode(g_d3d.output_width, g_d3d.output_height, g_d3d.render_width, g_d3d.render_height);
+		FSR3::AdjustRenderResolutionForFSRMode(g_d3d.output_width, g_d3d.output_height, g_d3d.render_width, g_d3d.render_height);
 	}
 	else
 	{
@@ -2455,7 +2455,7 @@ void RenderBackend::Init(const RT_RendererInitParams* render_init_params)
 	CreateCommandQueues();
 	CreateSwapChain(g_d3d.hWnd);
 
-	FSR2::Init();
+	FSR3::Init(g_d3d.device);
 
     CreateDxcCompilerState();
 	InitializeFrameResources();
@@ -2754,7 +2754,7 @@ void RenderBackend::Exit()
 
 	GPUProfiler::Exit();
 
-	FSR2::Exit();
+	FSR3::Exit();
 
 	//------------------------------------------------------------------------
 	// Release any textures created with CreateTexture, any buffers created
@@ -3064,7 +3064,7 @@ void RenderBackend::BeginScene(const RT_SceneSettings* scene_settings)
 	g_d3d.render_height_override = scene_settings->render_height_override;
 	if (g_d3d.upscaling_aa_mode == UPSCALING_AA_MODE_AMD_FSR_2_2)
 	{
-		FSR2::RescaleResolutionForFSRMode(g_d3d.render_width_override, g_d3d.render_height_override);
+		FSR3::RescaleResolutionForFSRMode(g_d3d.render_width_override, g_d3d.render_height_override);
 	}
 
 	if (!RT_Vec3AreEqual(scene_settings->camera->position, g_d3d.scene.camera.position, 0.001f) ||
@@ -3175,7 +3175,7 @@ void RenderBackend::EndScene()
 
 			if (g_d3d.upscaling_aa_mode == UPSCALING_AA_MODE_AMD_FSR_2_2)
 			{
-				RT_Vec2 fsr2_mip_bias = FSR2::GetMipBiasForFSRMode(g_d3d.output_width, g_d3d.output_height, g_d3d.render_width, g_d3d.render_height);
+				RT_Vec2 fsr2_mip_bias = FSR3::GetMipBiasForFSRMode(g_d3d.output_width, g_d3d.output_height, g_d3d.render_width, g_d3d.render_height);
 				frame_tweakvars->mip_bias_u = fsr2_mip_bias.x;
 				frame_tweakvars->mip_bias_v = fsr2_mip_bias.y;
 			}
@@ -3359,7 +3359,7 @@ void RenderBackend::SwapBuffers()
 
 		if (g_d3d.upscaling_aa_mode == UPSCALING_AA_MODE_AMD_FSR_2_2)
 		{
-			FSR2::AdjustRenderResolutionForFSRMode(g_d3d.output_width, g_d3d.output_height, g_d3d.render_width, g_d3d.render_height);
+			FSR3::AdjustRenderResolutionForFSRMode(g_d3d.output_width, g_d3d.output_height, g_d3d.render_width, g_d3d.render_height);
 		}
 		else
 		{
@@ -3381,11 +3381,11 @@ void RenderBackend::OnWindowResize(uint32_t width, uint32_t height)
 	g_d3d.output_width = g_d3d.render_width = width;
 	g_d3d.output_height = g_d3d.render_height = height;
 
-	FSR2::OnWindowResize(g_d3d.output_width, g_d3d.output_height);
+	FSR3::OnWindowResize(g_d3d.output_width, g_d3d.output_height);
 
 	if (g_d3d.upscaling_aa_mode == UPSCALING_AA_MODE_AMD_FSR_2_2)
 	{
-		FSR2::AdjustRenderResolutionForFSRMode(g_d3d.output_width, g_d3d.output_height, g_d3d.render_width, g_d3d.render_height);
+		FSR3::AdjustRenderResolutionForFSRMode(g_d3d.output_width, g_d3d.output_height, g_d3d.render_width, g_d3d.render_height);
 	}
 	else
 	{
@@ -4471,7 +4471,7 @@ void RenderBackend::RaytraceRender()
 			command_list->ResourceBarrier(RT_ARRAY_COUNT(fsr2_before_barriers), fsr2_before_barriers);
 
 			GlobalConstantBuffer* scene_cb = frame->scene_cb.As<GlobalConstantBuffer>();
-			FSR2::Dispatch(command_list,
+			FSR3::Dispatch(command_list,
 				g_d3d.rt.color, g_d3d.rt.depth, g_d3d.rt.motion, g_d3d.rt.fsr2_reactive_mask, g_d3d.render_targets[rt_taa_result[a]],
 				g_d3d.render_width, g_d3d.render_height, scene_cb->taa_jitter.x, scene_cb->taa_jitter.y,
 				g_d3d.scene.camera.near_plane, g_d3d.scene.camera.far_plane, RT_RadiansFromDegrees(g_d3d.scene.camera.vfov),
@@ -4482,7 +4482,8 @@ void RenderBackend::RaytraceRender()
 				GetTransitionBarrier(g_d3d.rt.color, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS),
 				GetTransitionBarrier(g_d3d.rt.depth, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS),
 				GetTransitionBarrier(g_d3d.rt.motion, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS),
-				GetTransitionBarrier(g_d3d.rt.fsr2_reactive_mask, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS)
+				GetTransitionBarrier(g_d3d.rt.fsr2_reactive_mask, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS),
+				GetTransitionBarrier(g_d3d.render_targets[rt_taa_result[a]], D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS)
 			};
 			command_list->ResourceBarrier(RT_ARRAY_COUNT(fsr2_after_barriers), fsr2_after_barriers);
 
