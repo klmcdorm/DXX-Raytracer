@@ -200,6 +200,11 @@ void GetHitGeometryFromRay(RayDesc ray,
 
         float3 emissive_factor = UnpackRGBE(hit_material.emissive_factor);
 		float4 color_mod = UnpackRGBA(OUT.instance_data.material_color)*UnpackRGBA(OUT.hit_triangle.color);
+		
+		// -------------------------------------------------------------------------------------
+		// Determine gbuffer depth value
+		
+		OUT.depth = hit_distance;
 
         Texture2D tex_albedo = GetTextureFromIndex(hit_material.albedo_index);
 
@@ -313,11 +318,6 @@ void GetHitGeometryFromRay(RayDesc ray,
             }
             
             OUT.normal = clamp(EncodeNormalOctahedron(normal), 0.0, 1.0);
-
-            // -------------------------------------------------------------------------------------
-            // Determine gbuffer depth value
-            
-            OUT.depth = hit_distance;
 
             // -------------------------------------------------------------------------------------
             // Determine gbuffer metallic roughness value
