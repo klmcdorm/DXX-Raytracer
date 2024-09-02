@@ -409,8 +409,21 @@ RT_Light RT_InitLight(RT_LightDefinition definition, RT_Vertex* vertices, RT_Vec
 
 		case RT_LightKind_Area_Rect:
 		{
-			RT_Vec3   tangent = RT_Vec3Muls(RT_Vec3Sub(vertices[1].pos, vertices[0].pos), 0.5f);
-			RT_Vec3 bitangent = RT_Vec3Muls(RT_Vec3Sub(vertices[3].pos, vertices[0].pos), 0.5f);
+			RT_Vec3 tangent = RT_Vec3Muls(
+				RT_Vec3Sub(
+					RT_Vec3Muls(RT_Vec3Add(vertices[2].pos, vertices[3].pos), 0.5f),
+					RT_Vec3Muls(RT_Vec3Add(vertices[0].pos, vertices[1].pos), 0.5f)
+				),
+				0.5f
+			);
+			RT_Vec3 bitangent = RT_Vec3Muls(
+				RT_Vec3Sub(
+					RT_Vec3Muls(RT_Vec3Add(vertices[1].pos, vertices[2].pos), 0.5f),
+					RT_Vec3Muls(RT_Vec3Add(vertices[0].pos, vertices[3].pos), 0.5f)
+				),
+				0.5f
+			);
+
 			light.transform = RT_Mat34FromColumns(tangent, normal, bitangent, position);
 		} break;
 	}
