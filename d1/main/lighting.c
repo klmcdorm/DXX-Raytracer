@@ -519,8 +519,15 @@ g3s_lrgb compute_light_emission(int objnum)
 			RT_Vec3 pos = RT_Vec3Fromvms_vector(&obj->pos);
 
 			// And I want to prevent it clipping into the wall too much.
-			RT_Vec3 forward = RT_Vec3Fromvms_vector(&obj->orient.fvec);
-			pos = RT_Vec3MulsAdd(pos, forward, -1.f);
+			if (obj->type == OBJ_FIREBALL) 
+			{
+				// Do nothing; collision detection already tries to keep explosions mostly inbounds.
+			} 
+			else 
+			{
+				RT_Vec3 forward = RT_Vec3Fromvms_vector(&obj->orient.fvec);
+				pos = RT_Vec3MulsAdd(pos, forward, -1.f);
+			}
 
 			// NOTE(daniel): I rescaled lighting because the emission is now encoded in RGBE which has limited range compared to float.
 			brightness /= RT_LIGHT_SCALE;
