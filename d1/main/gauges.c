@@ -2930,13 +2930,16 @@ void render_gauges()
 		const auto tmp_bm_h = grd_curcanv->cv_bitmap.bm_h;
 		const auto tmp_last_width = last_width;
 		const auto tmp_last_height = last_height;
+		// account for possible hires HUD font (also giga scuffed)
+		const float hires_font_scale_x = 7.0f / grd_curcanv->cv_font->ft_w;
+		const float hires_font_scale_y = 5.0f / grd_curcanv->cv_font->ft_w;
 		
 		grd_curcanv->cv_bitmap.bm_w = 1024;
 		grd_curcanv->cv_bitmap.bm_h = 1024;
 		last_width = 1024;
 		last_height = 1024;
-		FNTScaleX = 6;
-		FNTScaleY = 6;
+		FNTScaleX = 6 * hires_font_scale_x;
+		FNTScaleY = 6 * hires_font_scale_y;
 		dx12_set_render_target(g_rt_cockpit_settings.cockpit_hud_texture);
 		RT_RasterSetViewport(0, 0, 1024, 1024);
 		draw_weapon_boxes();
@@ -3005,8 +3008,8 @@ void render_gauges()
 		}
 
 	    // Draw homing warning
-		FNTScaleX = scale_text_homing[0];
-		FNTScaleY = scale_text_homing[1];
+		FNTScaleX = scale_text_homing[0] * hires_font_scale_x;
+		FNTScaleY = scale_text_homing[1] * hires_font_scale_y;
 		const bool flash_timer_is_toggled_on = (GameTime64 & 0x4000);
 		const bool object_is_homing_in = (Players[Player_num].homing_object_dist >= 0);
 		const bool not_in_end_level_sequence = !Endlevel_sequence;
@@ -3027,8 +3030,8 @@ void render_gauges()
 		gr_set_curfont(GAME_FONT);
 
 		// Render shield number text
-		FNTScaleX = scale_text_misc[0];
-		FNTScaleY = scale_text_misc[1];
+		FNTScaleX = scale_text_misc[0] * hires_font_scale_x;
+		FNTScaleY = scale_text_misc[1] * hires_font_scale_y;
 		int sw, sh, saw, ew, eh, eaw;
 		gr_set_fontcolor(BM_XRGB(14, 14, 23), -1);
 		gr_get_string_size((shields > 199) ? "200" : (shields > 99) ? "100" : (shields > 9) ? "00" : "0", &sw, &sh, &saw);
